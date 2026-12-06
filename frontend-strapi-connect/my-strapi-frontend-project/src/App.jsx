@@ -1,38 +1,55 @@
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
-const products = [
-  {
-    documentId: "article-1",
-    title: "Understanding Headless CMS Architecture",
-    description:
-      "A beginner-friendly breakdown of how headless CMS separates content management from frontend presentation, giving developers more flexibility.",
-    cover: {
-      url: "/uploads/images_4e30d52fec.jfif",
-    },
-  },
-  {
-    documentId: "article-2",
-    title: "Speeding Up React Apps with Lazy Loading and Code Splitting",
-    description:
-      "Discover techniques to reduce bundle size, improve loading speed and enhance your React application's performance.",
-    cover: {
-      url: "/uploads/images_1_6d07b7bcb5.jfif",
-    },
-  },
-  {
-    documentId: "article-3",
-    title: "How Asynchronous Work Boosts Deep Focus",
-    description:
-      "Explore how asynchronous communication helps teams protect deep work, improve productivity and maintain a better work-life balance.",
-    cover: {
-      url: "/uploads/images_2_abf2bd5b23.jfif",
-    },
-  },
-];
+const STRAPI_URL =
+  import.meta.env.VITE_STRAPI_URL ||
+  import.meta.env.VITE_API_URL ||
+  "http://localhost:1337";
 
 function App() {
+  const [products, setProducts] = useState([]);
   const [selectedArticle, setSelectedArticle] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  // Fetch products from Strapi
+  useEffect(() => {
+    const fetchProducts = async () => {
+      try {
+        const response = await fetch(
+          `${STRAPI_URL}/api/products?populate=*`
+        );
+
+        if (!response.ok) {
+          throw new Error(`API request failed: ${response.status}`);
+        }
+
+        const result = await response.json();
+
+        // Convert Strapi image paths into complete URLs
+        const formattedProducts = result.data.map((product) => ({
+          ...product,
+          cover: {
+            ...product.cover,
+            url: product.cover?.url
+              ? product.cover.url.startsWith("http")
+                ? product.cover.url
+                : `${STRAPI_URL}${product.cover.url}`
+              : "",
+          },
+        }));
+
+        setProducts(formattedProducts);
+      } catch (err) {
+        console.error("Error fetching products:", err);
+        setError("Unable to load articles. Please try again later.");
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchProducts();
+  }, []);
 
   const featuredArticle = products[0];
 
@@ -85,38 +102,46 @@ function App() {
           </div>
 
           {/* Featured Article */}
-          <article className="grid overflow-hidden rounded-3xl bg-[#e8eee7] md:grid-cols-2">
-
-            <div className="flex flex-col justify-center p-8 md:p-14">
-              <span className="mb-6 w-fit rounded-full bg-white px-4 py-2 text-xs font-bold uppercase tracking-wider text-emerald-800">
-                Featured Article
-              </span>
-
-              <h2 className="text-3xl font-bold leading-tight md:text-4xl">
-                {featuredArticle.title}
-              </h2>
-
-              <p className="mt-5 leading-7 text-gray-600">
-                {featuredArticle.description}
-              </p>
-
-              <a
-                href="#articles"
-                className="mt-8 w-fit rounded-full bg-[#20251f] px-6 py-3 text-sm font-semibold text-white hover:bg-emerald-700"
-              >
-                Discover More →
-              </a>
+          {loading ? (
+            <div className="rounded-3xl bg-[#e8eee7] p-12 text-center text-gray-600">
+              Loading featured article...
             </div>
+          ) : featuredArticle ? (
+            <article className="grid overflow-hidden rounded-3xl bg-[#e8eee7] md:grid-cols-2">
 
-            <div className="min-h-64 overflow-hidden md:min-h-full">
-              <img
-                src={featuredArticle.cover.url}
-                alt={featuredArticle.title}
-                className="h-full min-h-64 w-full object-cover"
-              />
-            </div>
+              <div className="flex flex-col justify-center p-8 md:p-14">
+                <span className="mb-6 w-fit rounded-full bg-white px-4 py-2 text-xs font-bold uppercase tracking-wider text-emerald-800">
+                  Featured Article
+                </span>
 
-          </article>
+                <h2 className="text-3xl font-bold leading-tight md:text-4xl">
+                  {featuredArticle.title}
+                </h2>
+
+                <p className="mt-5 leading-7 text-gray-600">
+                  {featuredArticle.description}
+                </p>
+
+                <button
+                  onClick={() => setSelectedArticle(featuredArticle)}
+                  className="mt-8 w-fit rounded-full bg-[#20251f] px-6 py-3 text-sm font-semibold text-white hover:bg-emerald-700"
+                >
+                  Discover More →
+                </button>
+              </div>
+
+              <div className="min-h-64 overflow-hidden bg-gray-100 md:min-h-full">
+                {featuredArticle.cover.url && (
+                  <img
+                    src={featuredArticle.cover.url}
+                    alt={featuredArticle.title}
+                    className="h-full min-h-64 w-full object-cover"
+                  />
+                )}
+              </div>
+
+            </article>
+          ) : null}
         </section>
 
         {/* Latest Articles */}
@@ -138,6 +163,28 @@ function App() {
             </p>
           </div>
 
+          {/* Loading */}
+          {loading && (
+            <p className="py-10 text-center text-gray-500">
+              Loading articles...
+            </p>
+          )}
+
+          {/* Error */}
+          {error && (
+            <p className="py-10 text-center text-red-600">
+              {error}
+            </p>
+          )}
+
+          {/* No articles */}
+          {!loading && !error && products.length === 0 && (
+            <p className="py-10 text-center text-gray-500">
+              No articles have been published yet.
+            </p>
+          )}
+
+          {/* Article Cards */}
           <div className="grid gap-7 md:grid-cols-2 lg:grid-cols-3">
 
             {products.map((product) => (
@@ -147,11 +194,13 @@ function App() {
               >
 
                 <div className="h-52 overflow-hidden bg-gray-100">
-                  <img
-                    src={product.cover.url}
-                    alt={product.title}
-                    className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
-                  />
+                  {product.cover.url && (
+                    <img
+                      src={product.cover.url}
+                      alt={product.title}
+                      className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
+                    />
+                  )}
                 </div>
 
                 <div className="p-7">
@@ -187,8 +236,14 @@ function App() {
 
       {/* Article Details */}
       {selectedArticle && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-5">
-          <div className="max-h-[85vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-8">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-5"
+          onClick={() => setSelectedArticle(null)}
+        >
+          <div
+            className="max-h-[85vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-8"
+            onClick={(e) => e.stopPropagation()}
+          >
 
             <button
               onClick={() => setSelectedArticle(null)}
@@ -198,18 +253,20 @@ function App() {
               ×
             </button>
 
-            <img
-              src={selectedArticle.cover.url}
-              alt={selectedArticle.title}
-              className="mb-6 h-64 w-full rounded-xl object-cover"
-            />
+            {selectedArticle.cover.url && (
+              <img
+                src={selectedArticle.cover.url}
+                alt={selectedArticle.title}
+                className="mb-6 h-64 w-full rounded-xl object-cover"
+              />
+            )}
 
             <h2 className="text-3xl font-bold">
               {selectedArticle.title}
             </h2>
 
             <p className="mt-5 leading-8 text-gray-600">
-              {selectedArticle.description}
+              {selectedArticle.content || selectedArticle.description}
             </p>
 
           </div>
