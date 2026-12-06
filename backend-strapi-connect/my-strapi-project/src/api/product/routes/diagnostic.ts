@@ -1,13 +1,14 @@
 
 import fs from 'fs';
 import path from 'path';
+import type { Core } from '@strapi/strapi';
 
 export default {
   routes: [
     {
       method: 'GET',
       path: '/product-image-check',
-      handler: async (ctx) => {
+      handler: async (ctx: Core.Context) => {
         const uploadPath = path.join(process.cwd(), 'public', 'uploads');
 
         const files = [
